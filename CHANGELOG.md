@@ -4,6 +4,8 @@ All notable changes to simpleIPAM are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.19.2] - 2026-12-13
 ### Changed
 - Network page: the entry table now starts right under the header. Warnings, new devices and recent changes are a one-line summary strip that expands on click; the address map is a collapsible card (state remembered); address chips no longer repeat the network and broadcast addresses.
 - Warnings list addresses as links that scroll to and highlight the entry.
