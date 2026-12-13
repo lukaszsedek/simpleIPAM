@@ -901,4 +901,11 @@ export default {
   "24 h": "24 h",
   "7 dni": "7 days",
   "30 dni": "30 days",
+  "{n} sieć": "{n} network",
+  "Więcej": "More",
+  "Podsumowanie": "Summary",
+  "Porównaj z DNS": "Compare with DNS",
+  "Sekcje": "Sections",
+  "Filtr wpisów": "Entry filter",
+  "Filtr": "Filter",
 };

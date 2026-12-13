@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api } from './api.js';
-import { Icon, Modal, Field, TYPE_LABELS, STATUS_LABELS, RANK, ask } from './ui.jsx';
+import { Icon, MoreMenu, Modal, Field, TYPE_LABELS, STATUS_LABELS, RANK, ask } from './ui.jsx';
 import { Labels } from './Labels.jsx';
 import { t, getLang } from './i18n.js';
 
@@ -144,13 +144,6 @@ function HistoryModal({ net, entry, onClose }) {
 
 // Hovering or focusing a map cell lights the matching table row and vice versa (both carry data-n = numeric address).
 // A toolbar dropdown opens towards the right and flips to the left only when it would leave the window.
-const placeMenu = (e) => {
-  const d = e.currentTarget;
-  const list = d.querySelector('.menu-list');
-  if (!d.open || !list) return;
-  list.classList.remove('flip');
-  if (list.getBoundingClientRect().right > innerWidth - 8) list.classList.add('flip');
-};
 let lit = [];
 let flashed = '';
 const light = (n) => {
@@ -297,6 +290,8 @@ export function Network({ id, notify, reload, onEditNet, onDeleteNet }) {
   const [found, setFound] = useState([]);
   const [chg, setChg] = useState(null);
   const [chgDays, setChgDays] = useState(() => { try { return Number(localStorage.chgDays) || 1; } catch { return 1; } });
+  const [panel, setPanel] = useState(null);   // which summary panel is expanded: 'issues' | 'found' | 'changes'
+  const [mapOpen, setMapOpen] = useState(() => { try { return localStorage.mapOpen === '1'; } catch { return false; } });
   const [sel, setSel] = useState(new Set());
   const [sort, setSort] = useState({ key: 'ip', dir: 1 });
   const [cols, setCols] = useState(() => { try { return { mac: true, type: true, desc: true, ...JSON.parse(localStorage.cols) }; } catch { return { mac: true, type: true, desc: true }; } });
@@ -323,6 +318,17 @@ export function Network({ id, notify, reload, onEditNet, onDeleteNet }) {
     setTimeout(() => row.classList.remove('flash'), 3200);
   }, [net]);
 
+  // Jump to an entry from a warning: clear filters, scroll to its row and flash it.
+  const jump = (ip) => {
+    setQ(''); setStatus('all');
+    setTimeout(() => {
+      const row = document.querySelector(`tr[data-n="${ipNum(ip)}"]`);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 3200);
+    }, 30);
+  };
   const byNum = useMemo(() => new Map((net?.entries ?? []).map((e) => [ipNum(e.ip), e])), [net]);
   const rows = useMemo(() => {
     const s = q.toLowerCase();
@@ -429,8 +435,6 @@ export function Network({ id, notify, reload, onEditNet, onDeleteNet }) {
           <div class="chips">
             <span class="chip accent">VLAN {net.vlan ?? 1}</span>
             {net.gateway && <span class="chip" title={net.gateway_seen ? `${t('widziana')} ${ago(net.gateway_seen)}${net.gateway_mac ? ` · ${net.gateway_mac}` : ''}` : ''}>{t('Brama')} <b class="mono">{net.gateway}</b></span>}
-            {net.network_addr && <span class="chip muted-chip">{t('Adres sieci')} <b class="mono">{net.network_addr}</b></span>}
-            {net.broadcast_addr && <span class="chip muted-chip">Broadcast <b class="mono">{net.broadcast_addr}</b></span>}
             {net.dhcp_start && <span class="chip">DHCP <b class="mono">{net.dhcp_start} – {net.dhcp_end}</b></span>}
             {net.dns && <span class="chip">DNS <b class="mono">{net.dns}</b></span>}
           </div>
@@ -438,7 +442,7 @@ export function Network({ id, notify, reload, onEditNet, onDeleteNet }) {
         </div>
         {isAdmin && <div class="head-actions">
           <button class="btn ghost" onClick={() => onEditNet(net)}><Icon name="edit" />{t('Edytuj')}</button>
-          <button class="btn ghost danger" onClick={() => onDeleteNet(net)}><Icon name="trash" /></button>
+          <MoreMenu label="Więcej"><button class="danger" onClick={() => onDeleteNet(net)}><Icon name="trash" size={16} />{t('Usuń sieć')}</button></MoreMenu>
         </div>}
       </header>
 
@@ -454,92 +458,101 @@ export function Network({ id, notify, reload, onEditNet, onDeleteNet }) {
         <div class="stat"><span>{t('Dostępne łącznie')}</span><b>{st.total}</b></div>
       </section>
 
-      {issues.length > 0 && (
-        <section class="card">
-          <h3>{t('Do sprawdzenia')} ({issues.length})</h3>
-          <div class="issues">
-            {issues.map((i) => <div class={`issue ${i.level}`}>{t(i.text)}</div>)}
-          </div>
-        </section>
-      )}
-
-      {found.length > 0 && (
-        <section class="card">
-          <h3>{t('Nowe urządzenia w sieci')} ({found.length})</h3>
-          <p class="muted small-text">{t('Odpowiadają na ping albo zgłasza je kontroler UniFi, ale nie ma ich w IPAM.')}</p>
-          <ul class="scan-list">
-            {found.map((d) => (
-              <li><span class="mono">{d.ip}</span>{d.name && <b>{d.name}</b>}{d.mac && <span class="mono muted small-text">{d.mac}</span>}<span class="muted small-text">{t('wykryto {when}', { when: ago(d.first_seen) })}</span>
-                {canEdit && <span class="row-btns">
-                  <button class="btn small" onClick={() => setForm({ ip: d.ip, mac: d.mac, alias: d.name })}>{t('Dodaj')}</button>
-                  <button class="btn small ghost" onClick={async () => { await api.dismiss(d.id); load(); reload(); }}>{t('Ignoruj')}</button>
-                </span>}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {chg && (chg.appeared.length + chg.silent.length + chg.added.length + chg.removed.length > 0 || chgDays > 1) && (
-        <section class="card changes">
-          <div class="card-head">
-            <h3>{t('Co się zmieniło')}</h3>
-            <div class="segmented" role="group" aria-label={t('Co się zmieniło')}>
-              {[[1, '24 h'], [7, '7 dni'], [30, '30 dni']].map(([d, l]) => (
-                <button class={chgDays === d ? 'on' : ''} aria-pressed={chgDays === d} onClick={() => { setChgDays(d); try { localStorage.chgDays = d; } catch { /* not persisted */ } }}>{t(l)}</button>
+      {(issues.length > 0 || found.length > 0 || chg) && (() => {
+        const nChg = chg ? chg.appeared.length + chg.silent.length + chg.added.length + chg.removed.length : 0;
+        const tabs = [
+          issues.length > 0 && ['issues', t('Do sprawdzenia'), issues.length, 'warn'],
+          found.length > 0 && ['found', t('Nowe urządzenia w sieci'), found.length, 'new'],
+          chg && (nChg > 0 || chgDays > 1) && ['changes', t('Co się zmieniło'), nChg, ''],
+        ].filter(Boolean);
+        if (!tabs.length) return null;
+        return (
+          <section class="card digest">
+            <div class="digest-bar" role="group" aria-label={t('Podsumowanie')}>
+              {tabs.map(([k, label, n, kind]) => (
+                <button class={`digest-btn ${kind} ${panel === k ? 'on' : ''}`} aria-expanded={panel === k} onClick={() => setPanel(panel === k ? null : k)}>
+                  <b>{n}</b><span>{label}</span><Icon name="chevron" size={12} />
+                </button>
               ))}
             </div>
-          </div>
-          {chg.appeared.length + chg.silent.length + chg.added.length + chg.removed.length === 0 && <p class="muted small-text">{t('Brak zmian w tym okresie.')}</p>}
-          <div class="change-groups">
-            {chg.appeared.length > 0 && <div><h4>{t('Pojawiły się')} ({chg.appeared.length})</h4>
-              <ul>{chg.appeared.map((d) => <li><span class="mono">{d.ip}</span><span class="muted small-text">{d.mac}</span></li>)}</ul></div>}
-            {chg.silent.length > 0 && <div><h4>{t('Przestały odpowiadać')} ({chg.silent.length})</h4>
-              <ul>{chg.silent.map((e) => <li><span class="mono">{e.ip}</span><span>{e.alias || e.fqdn}</span><span class="muted small-text">{t('ostatnio widziany {when}', { when: ago(e.last_seen) })}</span></li>)}</ul></div>}
-            {chg.added.length > 0 && <div><h4>{t('Dodane wpisy')} ({chg.added.length})</h4>
-              <ul>{chg.added.map((a) => <li><span class="mono">{a.ip}</span><span class="muted small-text">{ago(a.ts)}</span></li>)}</ul></div>}
-            {chg.removed.length > 0 && <div><h4>{t('Usunięte wpisy')} ({chg.removed.length})</h4>
-              <ul>{chg.removed.map((a) => <li><span class="mono">{a.ip}</span><span class="muted small-text">{ago(a.ts)}</span></li>)}</ul></div>}
-          </div>
-        </section>
-      )}
+            {panel === 'issues' && (
+              <div class="issues">
+                {issues.map((i) => <div class={`issue ${i.level}`}>{t(i.text).split(/(\b(?:\d{1,3}\.){3}\d{1,3}\b)/).map((part, k) => (k % 2 ? <button class="link-btn mono" onClick={() => jump(part)}>{part}</button> : part))}</div>)}
+              </div>
+            )}
+            {panel === 'found' && (
+              <>
+                <p class="muted small-text">{t('Odpowiadają na ping albo zgłasza je kontroler UniFi, ale nie ma ich w IPAM.')}</p>
+                <ul class="scan-list">
+                  {found.map((d) => (
+                    <li><span class="mono">{d.ip}</span>{d.name && <b>{d.name}</b>}{d.mac && <span class="mono muted small-text">{d.mac}</span>}<span class="muted small-text">{t('wykryto {when}', { when: ago(d.first_seen) })}</span>
+                      {canEdit && <span class="row-btns">
+                        <button class="btn small" onClick={() => setForm({ ip: d.ip, mac: d.mac, alias: d.name })}>{t('Dodaj')}</button>
+                        <button class="btn small ghost" onClick={async () => { await api.dismiss(d.id); load(); reload(); }}>{t('Ignoruj')}</button>
+                      </span>}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {panel === 'changes' && chg && (
+              <div class="changes">
+                <div class="card-head">
+                  <div class="segmented" role="group" aria-label={t('Co się zmieniło')}>
+                    {[[1, '24 h'], [7, '7 dni'], [30, '30 dni']].map(([d, l]) => (
+                      <button class={chgDays === d ? 'on' : ''} aria-pressed={chgDays === d} onClick={() => { setChgDays(d); try { localStorage.chgDays = d; } catch { /* not persisted */ } }}>{t(l)}</button>
+                    ))}
+                  </div>
+                </div>
+                {nChg === 0 && <p class="muted small-text">{t('Brak zmian w tym okresie.')}</p>}
+                <div class="change-groups">
+                  {chg.appeared.length > 0 && <div><h4>{t('Pojawiły się')} ({chg.appeared.length})</h4>
+                    <ul>{chg.appeared.map((d) => <li><span class="mono">{d.ip}</span><span class="muted small-text">{d.mac}</span></li>)}</ul></div>}
+                  {chg.silent.length > 0 && <div><h4>{t('Przestały odpowiadać')} ({chg.silent.length})</h4>
+                    <ul>{chg.silent.map((e) => <li><span class="mono">{e.ip}</span><span>{e.alias || e.fqdn}</span><span class="muted small-text">{t('ostatnio widziany {when}', { when: ago(e.last_seen) })}</span></li>)}</ul></div>}
+                  {chg.added.length > 0 && <div><h4>{t('Dodane wpisy')} ({chg.added.length})</h4>
+                    <ul>{chg.added.map((a) => <li><span class="mono">{a.ip}</span><span class="muted small-text">{ago(a.ts)}</span></li>)}</ul></div>}
+                  {chg.removed.length > 0 && <div><h4>{t('Usunięte wpisy')} ({chg.removed.length})</h4>
+                    <ul>{chg.removed.map((a) => <li><span class="mono">{a.ip}</span><span class="muted small-text">{ago(a.ts)}</span></li>)}</ul></div>}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
-      <section class="card">
-        <h3>{t('Mapa adresów')}</h3>
+      <details class="card fold" open={mapOpen} onToggle={(e) => { const o = e.currentTarget.open; setMapOpen(o); try { localStorage.mapOpen = o ? '1' : '0'; } catch { /* not persisted */ } }}>
+        <summary><h3>{t('Mapa adresów')}</h3><span class="muted small-text">{pct}%</span><Icon name="chevron" size={14} /></summary>
         <IpMap net={net} byNum={byNum} onPick={pick} />
-      </section>
+      </details>
 
       <section class="card toolbar-card">
         <div class="toolbar">
           <div class="search-box"><Icon name="search" size={16} />
             <input placeholder={t('Filtruj wpisy…')} value={q} onInput={(e) => setQ(e.target.value)} /></div>
-          <div class="segmented" role="tablist">
+          <div class="segmented" role="group" aria-label={t('Filtr wpisów')}>
             {[['all', 'Wszystkie'], ['static', 'Statyczne'], ['pool', 'Pula DHCP'], ['reserved', 'Rezerwacje']].map(([k, l]) => (
-              <button class={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{t(l)}</button>
+              <button class={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{t(l)}</button>
             ))}
           </div>
           <div class="spacer" />
-          <button class="btn ghost" aria-label={t('Historia')} title={t('Historia')} onClick={() => setHist(true)}><Icon name="history" /><span class="lbl">{t('Historia')}</span></button>
           {canEdit && <button class="btn ghost" aria-label={t('Skanuj')} title={t('Skanuj')} onClick={() => setScan(true)}><Icon name="radar" /><span class="lbl">{t('Skanuj')}</span></button>}
-          <button class="btn ghost" aria-label="DNS" onClick={() => setDns(true)} title={t('Porównuje FQDN wpisów z tym, co odpowiada DNS')}><Icon name="search" /><span class="lbl">DNS</span></button>
-          <button class="btn ghost" aria-label={t('Etykiety')} onClick={() => setLabels(true)} title={t('Drukuj etykiety z kodem QR')}><Icon name="qr" /><span class="lbl">{t('Etykiety')}</span></button>
-          <details class="menu" onToggle={placeMenu}>
-            <summary class="btn ghost" aria-label={t('Kolumny')} title={t('Kolumny')}><Icon name="menu" /><span class="lbl">{t('Kolumny')}</span></summary>
-            <div class="menu-list cols-menu">
-              {[['mac', 'MAC'], ['type', 'Typ'], ['desc', 'Opis']].map(([k, l]) => <label class="toggle"><input type="checkbox" checked={cols[k]} onChange={(e) => setCol(k, e.target.checked)} /> {t(l)}</label>)}
-            </div>
-          </details>
-          <details class="menu" onToggle={placeMenu}>
-            <summary class="btn ghost" aria-label={t('Eksport')} title={t('Eksport')}><Icon name="download" /><span class="lbl">{t('Eksport')}</span></summary>
-            <div class="menu-list">
-              <a href={`/api/networks/${net.id}/export.xlsx?lang=${getLang()}`}>{t('Excel (.xlsx)')}<small>{t('dla tej sieci')}</small></a>
-              <a href={`/api/export.xlsx?lang=${getLang()}`}>{t('Eksport do Excela')}<small>{t('wszystkie sieci, arkusz na sieć')}</small></a>
-              <a href={`/api/networks/${net.id}/export.csv`}>CSV<small>{t('wszystkie pola, do importu')}</small></a>
-              <a href={`/api/networks/${net.id}/export/hosts`}>hosts<small>/etc/hosts</small></a>
-              <a href={`/api/networks/${net.id}/export/dnsmasq`}>dnsmasq / Pi-hole<small>host-record + dhcp-host</small></a>
-              <a href={`/api/networks/${net.id}/export/bind`}>BIND<small>{t('rekordy A')}</small></a>
-            </div>
-          </details>
           {canEdit && <label class="btn ghost" title={t('Import')}><Icon name="upload" /><span class="lbl">{t('Import')}</span><input type="file" accept=".csv,.xlsx,text/csv" hidden onChange={importFile} /></label>}
+          <MoreMenu label="Więcej" button>
+            <button onClick={() => setHist(true)}><Icon name="history" size={16} />{t('Historia')}</button>
+            <button onClick={() => setDns(true)} title={t('Porównuje FQDN wpisów z tym, co odpowiada DNS')}><Icon name="search" size={16} />{t('Porównaj z DNS')}</button>
+            <button onClick={() => setLabels(true)} title={t('Drukuj etykiety z kodem QR')}><Icon name="qr" size={16} />{t('Etykiety')}</button>
+            <hr />
+            <div class="menu-group">{t('Kolumny')}</div>
+            {[['mac', 'MAC'], ['type', 'Typ'], ['desc', 'Opis']].map(([k, l]) => <label class="toggle"><input type="checkbox" checked={cols[k]} onChange={(e) => setCol(k, e.target.checked)} /> {t(l)}</label>)}
+            <hr />
+            <div class="menu-group">{t('Eksport')}</div>
+            <a href={`/api/networks/${net.id}/export.xlsx?lang=${getLang()}`}>{t('Excel (.xlsx)')}<small>{t('dla tej sieci')}</small></a>
+            <a href={`/api/export.xlsx?lang=${getLang()}`}>{t('Eksport do Excela')}<small>{t('wszystkie sieci, arkusz na sieć')}</small></a>
+            <a href={`/api/networks/${net.id}/export.csv`}>CSV<small>{t('wszystkie pola, do importu')}</small></a>
+            <a href={`/api/networks/${net.id}/export/hosts`}>hosts<small>/etc/hosts</small></a>
+            <a href={`/api/networks/${net.id}/export/dnsmasq`}>dnsmasq / Pi-hole<small>host-record + dhcp-host</small></a>
+            <a href={`/api/networks/${net.id}/export/bind`}>BIND<small>{t('rekordy A')}</small></a>
+          </MoreMenu>
           {canEdit && <button class="btn primary" onClick={async () => setForm({ ip: (await api.nextFree(net.id)).ip ?? '' })}>
             <Icon name="plus" /><span class="lbl">{t('Dodaj')}</span></button>}
         </div>

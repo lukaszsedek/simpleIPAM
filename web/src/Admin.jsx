@@ -346,11 +346,11 @@ export function Admin({ tab, tenants, me, notify, onUsersChanged }) {
           <h1>{t('Panel administratora')}</h1>
         </div>
       </header>
-      <div class="tabs" role="tablist">
+      <nav class="tabs" aria-label={t('Sekcje')}>
         {TABS.map(([k, label, icon]) => (
-          <a role="tab" aria-selected={tab === k} class={tab === k ? 'on' : ''} href={`#/admin/${k}`}><Icon name={icon} size={16} />{t(label)}</a>
+          <a aria-current={tab === k ? 'page' : undefined} class={tab === k ? 'on' : ''} href={`#/admin/${k}`}><Icon name={icon} size={16} />{t(label)}</a>
         ))}
-      </div>
+      </nav>
       {tab === 'users' && <Users tenants={tenants} me={me} notify={notify} onChanged={onUsersChanged} />}
       {tab === 'integrations' && <Integrations notify={notify} tenants={tenants} />}
       {tab === 'backups' && <Backups notify={notify} />}

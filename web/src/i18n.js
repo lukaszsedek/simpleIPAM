@@ -68,4 +68,10 @@ export function t(key, vars) {
 }
 export const tr = t;
 
+// Plural-aware count: pass the Polish keys for 1 / 2-4 / 5+ (each contains {n}); other languages only distinguish 1 and many.
+export function tn(n, one, few, many) {
+  const pl = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return t(n === 1 ? one : lang === 'pl' && pl ? few : many, { n });
+}
+
 export const locale = () => ({ pl: 'pl-PL', en: 'en-GB', de: 'de-DE' }[lang]);

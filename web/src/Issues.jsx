@@ -17,8 +17,8 @@ export function Issues({ notify }) {
   return (
     <div class="page">
       <header class="page-head"><div><div class="crumb">{t('Przegląd')}</div><h1>{t('Do sprawdzenia')}</h1></div></header>
-      <div class="segmented" role="tablist">
-        {LEVELS.map(([k, l]) => <button class={level === k ? 'on' : ''} onClick={() => setLevel(k)}>{t(l)} <small>{count(k)}</small></button>)}
+      <div class="segmented" role="group" aria-label={t('Filtr')}>
+        {LEVELS.map(([k, l]) => <button class={level === k ? 'on' : ''} aria-pressed={level === k} onClick={() => setLevel(k)}>{t(l)} <small>{count(k)}</small></button>)}
       </div>
       {!items.length && <section class="card"><p class="muted">{data.total ? t('Brak pozycji o tym poziomie.') : t('Wszystko w porządku — nic do sprawdzenia.')} 🎉</p></section>}
       {[...groups].map(([id, list]) => (

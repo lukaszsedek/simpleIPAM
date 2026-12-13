@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api } from './api.js';
-import { Icon, Modal, Field, Logo, Toasts, ConfirmHost, ask, SITE_ICONS, ROLE_LABELS, RANK } from './ui.jsx';
+import { Icon, MoreMenu, Modal, Field, Logo, Toasts, ConfirmHost, ask, SITE_ICONS, ROLE_LABELS, RANK } from './ui.jsx';
 import { Network } from './Network.jsx';
 import { Admin } from './Admin.jsx';
 import { Issues } from './Issues.jsx';
@@ -8,7 +8,7 @@ import { Planner } from './Planner.jsx';
 import qrcode from 'qrcode-generator';
 import { AuthScreen } from './Auth.jsx';
 // `tx`, not `t`: tenants are called `t` all over this file.
-import { t as tx, useLang, setLang, getLang, LANGS } from './i18n.js';
+import { t as tx, tn, useLang, setLang, getLang, LANGS } from './i18n.js';
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#/');
@@ -319,6 +319,8 @@ export function App() {
   const [modal, setModal] = useState(null);
   const [palette, setPalette] = useState(false);
   const [nav, setNav] = useState(false);
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 820px)').matches);
+  useEffect(() => { const mq = matchMedia('(max-width: 820px)'); const f = () => setNarrow(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
   const [menu, setMenu] = useState(false);   // profile dropdown
   const [langMenu, setLangMenu] = useState(false);
   const menuRef = useRef(null);
@@ -417,7 +419,7 @@ export function App() {
 
   return (
     <div class="shell" onClick={(e) => { if (nav && e.target === e.currentTarget) setNav(false); }}>
-      <aside class={`sidebar ${nav ? 'open' : ''}`}>
+      <aside class={`sidebar ${nav ? 'open' : ''}`} inert={narrow && !nav} aria-hidden={narrow && !nav ? 'true' : undefined}>
         <a class="brand" href="#/" aria-label={tx('Strona główna')}><Logo size={28} />simpleIPAM</a>
         <button class="search-trigger" onClick={() => setPalette(true)}>
           <Icon name="search" size={16} /><span>{tx('Szukaj…')}</span><kbd>/</kbd>
@@ -431,14 +433,9 @@ export function App() {
                   aria-expanded={open[`t${t.id}`] !== false}>
                   <Icon name="tenant" size={15} /><span>{t.name}</span>
                 </button>
-                {t.role === 'admin' && <>
-                  <button class="icon-btn" aria-label={tx('Dodaj lokalizację')} title={tx('Dodaj lokalizację')} onClick={() => setModal({ kind: 'site', tenantId: t.id })}><Icon name="plus" size={14} /></button>
-                  <a class="icon-btn" aria-label={tx('Ustawienia tenanta')} title={tx('Ustawienia tenanta')} href={`#/plan/${t.id}`}><Icon name="settings" size={14} /></a>
-                </>}
+                {t.role === 'admin' && <button class="icon-btn" aria-label={tx('Dodaj lokalizację')} title={tx('Dodaj lokalizację')} onClick={() => setModal({ kind: 'site', tenantId: t.id })}><Icon name="plus" size={14} /></button>}
+                {RANK[t.role] >= RANK.reader && <a class={`icon-btn ${plan?.[1] === String(t.id) ? 'on' : ''}`} aria-label={tx('Ustawienia tenanta')} title={tx('Ustawienia tenanta')} href={`#/plan/${t.id}`}><Icon name="settings" size={14} /></a>}
               </div>
-              {open[`t${t.id}`] !== false && RANK[t.role] >= RANK.reader && (
-                <a class={`side-link plan-link ${plan?.[1] === String(t.id) ? 'on' : ''}`} href={`#/plan/${t.id}`}><Icon name="map" size={15} /><span>{tx('Ustawienia i planowanie')}</span></a>
-              )}
               {open[`t${t.id}`] !== false && t.sites.map((s) => (
                 <div class="site">
                   <div class="site-head">
@@ -550,21 +547,21 @@ export function App() {
                     <span class="spacer" />
                     {RANK[t.role] >= RANK.reader && <a class="btn small ghost" href={`#/plan/${t.id}`}><Icon name="map" size={14} />{tx('Planowanie')}</a>}
                     {t.role === 'admin' && <button class="btn small ghost" onClick={() => setModal({ kind: 'site', tenantId: t.id })}><Icon name="plus" size={14} />{tx('Lokalizacja')}</button>}
-                    {isAdmin && <button class="btn small ghost danger" onClick={() => delTenant(t)} aria-label={tx('Usuń tenanta')}><Icon name="trash" size={14} /></button>}
+                    {isAdmin && <MoreMenu label="Więcej"><button class="danger" onClick={() => delTenant(t)}><Icon name="trash" size={16} />{tx('Usuń tenanta')}</button></MoreMenu>}
                   </div>
                   {!t.sites.length && <p class="muted">{tx('Brak lokalizacji.')}</p>}
                   <div class="grid">
                     {t.sites.map((s) => (
                       <section class="card">
                         <h3><Icon name={s.icon} /> {s.name} <span class={`role-badge ${s.role}`}>{ROLE_LABELS[s.role]}</span></h3>
-                        <p class="muted">{s.description || tx('{n} sieci', { n: s.networks.length })}</p>
+                        <p class="muted">{s.description || tn(s.networks.length, '{n} sieć', '{n} sieci', '{n} sieci')}</p>
                         {s.networks.map((n) => (
                           <a class="net-row" href={`#/n/${n.id}`}><span>{n.name}</span><span class="mono muted">{n.cidr}</span>
                             <span class="muted">{n.stats.used}/{n.stats.total}</span></a>
                         ))}
                         <div class="card-actions">
                           {s.role === 'admin' ? <button class="btn small ghost" onClick={() => setModal({ kind: 'net', siteId: s.id })}><Icon name="plus" size={14} />{tx('Sieć')}</button> : <span />}
-                          {t.role === 'admin' && <button class="btn small ghost danger" onClick={() => delSite(s)} aria-label={tx('Usuń lokalizację')}><Icon name="trash" size={14} /></button>}
+                          {t.role === 'admin' && <MoreMenu label="Więcej"><button class="danger" onClick={() => delSite(s)}><Icon name="trash" size={16} />{tx('Usuń lokalizację')}</button></MoreMenu>}
                         </div>
                       </section>
                     ))}

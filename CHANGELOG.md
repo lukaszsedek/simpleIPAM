@@ -4,6 +4,17 @@ All notable changes to simpleIPAM are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- Network page: the entry table now starts right under the header. Warnings, new devices and recent changes are a one-line summary strip that expands on click; the address map is a collapsible card (state remembered); address chips no longer repeat the network and broadcast addresses.
+- Warnings list addresses as links that scroll to and highlight the entry.
+- Table toolbar: Scan, Import and Add keep their labels; History, DNS compare, QR labels, columns and exports moved to a "More" menu.
+- Destructive actions (delete network, site, tenant) moved into "⋯" menus; the duplicate planning link in the sidebar is gone (the gear opens tenant settings and planning).
+- Correct Polish plural for site network counts; body text on small labels raised to 12 px.
+
+### Fixed
+- Off-canvas sidebar on phones is no longer reachable by keyboard or screen readers (`inert`).
+- Admin and planner section links no longer pretend to be ARIA tabs (`aria-current` instead); filters use `aria-pressed`.
+
 
 ## [0.19.1] - 2026-11-22
 ### Fixed

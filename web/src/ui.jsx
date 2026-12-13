@@ -37,6 +37,7 @@ const PATHS = {
   monitor: 'M3 5h18v11H3zM8 21h8M12 16v5',
   qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3M20 17v0',
   lock: 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z',
+  more: 'M4.5 12h1M11.5 12h1M18.5 12h1',
   key: 'M15 7a4 4 0 11-3.5 6L4 20.5V17h3v-3h3l1.5-1.5A4 4 0 0115 7z',
 };
 
@@ -70,6 +71,31 @@ export const Logo = ({ size = 28 }) => (
     <rect x="45.85" y="45.85" width="8.6" height="8.6" rx="2.4" fill="#fff" fill-opacity=".28"/>
   </svg>
 );
+
+// Overflow menu ("⋯"): rarely used or destructive actions live here instead of sitting next to the main buttons.
+// Children are buttons/links; the menu closes after a pick, on Escape and on an outside click.
+export function MoreMenu({ label = 'Więcej', children, size = 16, button = false }) {
+  const ref = useRef();
+  useEffect(() => {
+    const d = ref.current;
+    const off = (e) => { if (d?.open && !d.contains(e.target)) d.open = false; };
+    const esc = (e) => { if (e.key === 'Escape' && d?.open) { d.open = false; d.querySelector('summary')?.focus(); } };
+    addEventListener('mousedown', off); addEventListener('keydown', esc);
+    return () => { removeEventListener('mousedown', off); removeEventListener('keydown', esc); };
+  }, []);
+  const place = () => {
+    const d = ref.current, list = d?.querySelector('.menu-list');
+    if (!d?.open || !list) return;
+    list.classList.remove('flip');
+    if (list.getBoundingClientRect().left < 8) list.classList.add('flip');
+  };
+  return (
+    <details class="menu more" ref={ref} onToggle={place}>
+      <summary class={button ? 'btn ghost' : 'icon-btn'} aria-label={t(label)} title={t(label)}><Icon name="more" size={size} />{button && <span class="lbl">{t(label)}</span>}</summary>
+      <div class="menu-list" onClick={(e) => { if (e.target.closest('button,a')) ref.current.open = false; }}>{children}</div>
+    </details>
+  );
+}
 
 export const SITE_ICONS = ['home', 'building', 'lab', 'cloud', 'server'];
 

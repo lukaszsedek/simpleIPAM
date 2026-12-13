@@ -436,9 +436,9 @@ export function Planner({ tenantId, tab = '', notify, onChanged }) {
       <header class="page-head"><div><div class="crumb">{t('Ustawienia tenanta')}</div><h1>{plan.tenant.name}</h1></div>
         {canEdit && cur === '' && <div class="head-actions"><button class="btn primary" onClick={() => setModal({ kind: 'pool' })}><Icon name="plus" />{t('Dodaj pulę')}</button></div>}
       </header>
-      <div class="tabs" role="tablist">
-        {TABS.map(([k, label, icon]) => <a role="tab" aria-selected={cur === k} class={cur === k ? 'on' : ''} href={`#/plan/${tenantId}${k ? `/${k}` : ''}`}><Icon name={icon} size={16} />{t(label)}</a>)}
-      </div>
+      <nav class="tabs" aria-label={t('Sekcje')}>
+        {TABS.map(([k, label, icon]) => <a aria-current={cur === k ? 'page' : undefined} class={cur === k ? 'on' : ''} href={`#/plan/${tenantId}${k ? `/${k}` : ''}`}><Icon name={icon} size={16} />{t(label)}</a>)}
+      </nav>
       {cur === '' && plan.conflicts.length > 0 && (
         <section class="card"><h3>{t('Konflikty')} ({plan.conflicts.length})</h3>
           <div class="issues">{plan.conflicts.map((c) => <div class="issue error">{t(c.text)}</div>)}</div></section>
